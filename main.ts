@@ -8,6 +8,8 @@
 //
 // Outside the grader, MAKEFUN_OUTPUT_DIR stands in for /output; inside
 // the grader the program runs with no network and writes to /output.
+// Note: /output is a mount in the grader, so this program never removes
+// the output directory itself — only the files it writes inside it.
 
 import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,13 +35,18 @@ function main(): void {
   const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
   // Start clean so a stale file from an earlier run can never ride along.
-  rmSync(out, { recursive: true, force: true });
+  // Only the known children are removed, never the output directory itself:
+  // in the grader /output is a mount, and removing the mount itself fails
+  // with EBUSY (that is what rejected the first submission).
+  for (const child of ['game', 'screenshots', 'dossier.json']) {
+    rmSync(join(out, child), { recursive: true, force: true });
+  }
   mkdirSync(out, { recursive: true });
 
   const gameSrc = join(here, 'game');
   const shotsSrc = join(here, 'screenshots');
   if (!existsSync(gameSrc)) {
-    console.error('main.ts: game/ is missing beside main.ts');
+    console.error(`main.ts: game/ is missing beside main.ts (looked in ${gameSrc})`);
     process.exitCode = 1;
     return;
   }
